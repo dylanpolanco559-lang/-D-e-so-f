@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>LX DESOFUSCADOR - MODO TODAVÍA (CAPA POR CAPA)</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box;}
+        body{background:linear-gradient(135deg,#0a0e27,#1a1f3a);font-family:monospace;padding:20px;}
+        .container{max-width:1600px;margin:0 auto;}
+        .header{background:rgba(10,14,27,0.95);border-radius:20px;padding:20px;margin-bottom:20px;text-align:center;border:2px solid #ff6600;}
+        .lx-badge{background:linear-gradient(135deg,#ff6600,#ffaa00);padding:10px 25px;border-radius:50px;font-weight:bold;font-size:1.5rem;color:#0a0e27;display:inline-block;}
+        .main-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;}
+        .panel{background:rgba(10,14,23,0.95);border-radius:20px;padding:20px;border:1px solid #ff6600;}
+        .panel-header{display:flex;justify-content:space-between;margin-bottom:15px;border-bottom:1px solid #ff6600;padding-bottom:10px;}
+        .panel-title{color:#ff6600;font-weight:bold;}
+        textarea{width:100%;height:450px;background:#070b14;border:1px solid #2a2f45;border-radius:12px;padding:15px;color:#e0e5ff;font-family:monospace;font-size:12px;resize:vertical;}
+        button{background:#2a2f45;border:1px solid #ff6600;color:white;padding:12px 20px;border-radius:10px;cursor:pointer;margin:5px;font-weight:bold;}
+        button:hover{background:#ff6600;color:#0a0e27;}
+        .btn-primary{background:#ff6600;color:#0a0e27;}
+        .btn-todavia{background:#ff0044;border-color:#ff0044;color:white;font-size:1.2rem;padding:15px 30px;}
+        .btn-todavia:hover{background:#ff0044;color:white;transform:scale(1.05);}
+        .progress-bar{width:100%;height:4px;background:#2a2f45;border-radius:2px;margin:10px 0;display:none;}
+        .progress-fill{width:0%;height:100%;background:#ff6600;border-radius:2px;}
+        .footer{text-align:center;padding:20px;color:#6c7293;}
+        .loading{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#0a0e27;border:2px solid #ff6600;border-radius:20px;padding:40px;text-align:center;z-index:2000;display:none;}
+        .spinner{width:50px;height:50px;border:5px solid #ff6600;border-top-color:transparent;border-radius:50%;animation:spin 1s linear infinite;margin:10px auto;}
+        @keyframes spin{0%{transform:rotate(0deg);}100%{transform:rotate(360deg);}}
+        .stats{background:#070b14;border-radius:8px;padding:12px;margin-top:12px;font-size:12px;color:#ffaa66;}
+        .capa-info{background:#1a1f35;border-radius:10px;padding:10px;margin-bottom:15px;text-align:center;border:1px solid #ff6600;}
+        .capa-number{color:#ff6600;font-size:1.3rem;font-weight:bold;}
+        .todavia-box{display:flex;justify-content:center;margin-top:15px;}
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <span class="lx-badge">LX DESOFUSCADOR - MODO TODAVÍA</span>
+            <p style="color:#ffaa66;">🔓 DESOFUSCA CAPA POR CAPA HASTA QUE QUEDE LEGIBLE</p>
+        </div>
+        <div class="main-grid">
+            <div class="panel">
+                <div class="panel-header"><div class="panel-title">📝 CÓDIGO OFUSCADO (CAPA ACTUAL)</div></div>
+                <textarea id="inputCode" placeholder="Pega el script ofuscado aquí..."></textarea>
+                <div class="progress-bar" id="progressBar"><div class="progress-fill" id="progressFill"></div></div>
+                <button class="btn-primary" onclick="desofuscarCapa()">🔓 DESOFUSCAR ESTA CAPA</button>
+                <button onclick="limpiarTodo()">🗑️ Limpiar</button>
+                <button onclick="cargarEjemplo()">📋 Ejemplo WeAreDevs</button>
+            </div>
+            <div class="panel">
+                <div class="panel-header"><div class="panel-title">✅ CÓDIGO DESOFUSCADO</div></div>
+                <textarea id="outputCode" readonly placeholder="El resultado aparecerá aquí..."></textarea>
+                <button onclick="copiarResultado()">📋 Copiar</button>
+                <button onclick="descargarResultado()">💾 Descargar .lua</button>
+                <div id="stats" class="stats"></div>
+                <div class="todavia-box">
+                    <button id="btnTodavia" class="btn-todavia" onclick="todavia()" style="display:none;">🔁 TODAVÍA (Seguir desofuscando)</button>
+                </div>
+            </div>
+        </div>
+        <div class="footer"><p>MODO TODAVÍA: Desofusca una capa, si el código sigue ofuscado, click en "TODAVÍA" para continuar</p></div>
+    </div>
+    <div id="loadingOverlay" class="loading"><div class="spinner"></div><h3>Desofuscando capa...</h3></div>
+
+    <script>
+        let capaActual = 1;
+        let codigoActual = "";
+        
+        function mostrarProgreso(p){
+            let bar=document.getElementById('progressBar');
+            let fill=document.getElementById('progressFill');
+            bar.style.display='block';
+            fill.style.width=p+'%';
+            if(p>=100){ setTimeout(()=>{ bar.style.display='none'; },500); }
+        }
+        
+        function mostrarMensaje(m){
+            let t=document.createElement('div');
+            t.className='toast';
+            t.textContent=m;
+            document.body.appendChild(t);
+            setTimeout(()=>t.remove(),2500);
+        }
+        
+        function desofuscarCapa() {
+            let code = document.getElementById('inputCode').value;
+            if(!code || code.trim()===''){ mostrarMensaje('❌ Pega código primero'); return; }
+            
+            document.getElementById('loadingOverlay').style.display='flex';
+            mostrarProgreso(10);
+            
+            setTimeout(() => {
+                try {
+                    let result = code;
+                    let stats = { octal:0, hex:0, unicode:0, decimal:0, loadstring:0, weare:0 };
+                    
+                    // 1. Extraer loadstring
+                    mostrarProgreso(30);
+                    let loadMatch = result.match(/loadstring\(\[\[([\s\S]*?)\]\]\(\)/);
+                    if(loadMatch){ result = loadMatch[1]; stats.loadstring++; }
+                    
+                    let loadMatch2 = result.match(/loadstring\("([^"]*)"\)/);
+                    if(loadMatch2 && loadMatch2[1].length>10){ result = loadMatch2[1]; stats.loadstring++; }
+                    
+                    // 2. Decodificar octal
+                    mostrarProgreso(50);
+                    let octalMatch = result.match(/\\(\d{3})/g);
+                    if(octalMatch) stats.octal = octalMatch.length;
+                    result = result.replace(/\\(\d{3})/g, (m, oct) => {
+                        let n = parseInt(oct, 8);
+                        return (!isNaN(n) && n > 0 && n < 256) ? String.fromCharCode(n) : m;
+                    });
+                    
+                    // 3. Decodificar hexadecimal
+                    mostrarProgreso(70);
+                    let hexMatch = result.match(/\\x([0-9a-fA-F]{2})/g);
+                    if(hexMatch) stats.hex = hexMatch.length;
+                    result = result.replace(/\\x([0-9a-fA-F]{2})/g, (m, hex) => {
+                        let n = parseInt(hex, 16);
+                        return (!isNaN(n) && n > 0 && n < 256) ? String.fromCharCode(n) : m;
+                    });
+                    
+                    // 4. Decodificar tablas
+                    mostrarProgreso(85);
+                    let tableMatch = result.match(/{(\d+(?:,\s*\d+)*)}/g);
+                    if(tableMatch){
+                        for(let match of tableMatch){
+                            let nums = match.slice(1,-1).split(',').map(n=>parseInt(n.trim()));
+                            let texto = '';
+                            for(let n of nums){
+                                if(!isNaN(n) && n > 0 && n < 256){
+                                    texto += String.fromCharCode(n);
+                                    stats.decimal++;
+                                }
+                            }
+                            if(texto.length > 0) result = result.replace(match, '"' + texto + '"');
+                        }
+                    }
+                    
+                    // 5. Decodificar strings WeAreDevs
+                    let strMatch = result.match(/"([^"\\]*(?:\\.[^"\\]*)*)"/g);
+                    if(strMatch){
+                        for(let match of strMatch){
+                            let content = match.slice(1,-1);
+                            let decoded = content.replace(/\\(\d{3})/g, (m, oct) => {
+                                let n = parseInt(oct, 8);
+                                return (!isNaN(n) && n > 0) ? String.fromCharCode(n) : m;
+                            });
+                            if(decoded !== content){
+                                result = result.replace(match, '"' + decoded + '"');
+                                stats.weare++;
+                            }
+                        }
+                    }
+                    
+                    // Limpiar
+                    result = result.replace(/\n\s*\n\s*\n/g, '\n\n');
+                    result = result.trim();
+                    
+                    mostrarProgreso(100);
+                    
+                    // Guardar para "TODAVÍA"
+                    codigoActual = result;
+                    document.getElementById('outputCode').value = result;
+                    
+                    let total = stats.octal + stats.hex + stats.unicode + stats.decimal + stats.loadstring + stats.weare;
+                    
+                    document.getElementById('stats').innerHTML = `
+                        🔥 <strong>CAPA ${capaActual} DESOFUSCADA</strong><br>
+                        🔢 Octal: ${stats.octal}<br>
+                        0️⃣ Hexadecimal: ${stats.hex}<br>
+                        📋 Decimales en tablas: ${stats.decimal}<br>
+                        📦 Loadstring extraídos: ${stats.loadstring}<br>
+                        🔥 WeAreDevs strings: ${stats.weare}<br>
+                        ━━━━━━━━━━━━━━━━━━━━━<br>
+                        ✅ TOTAL CONVERTIDO: ${total} caracteres
+                    `;
+                    
+                    // Verificar si todavía está ofuscado
+                    let tieneOfuscacion = result.match(/\\\d{3}/) || result.match(/\\x[0-9a-f]{2}/) || result.match(/loadstring/) || result.match(/{(\d+)/);
+                    
+                    if(tieneOfuscacion) {
+                        document.getElementById('btnTodavia').style.display = 'block';
+                        document.getElementById('stats').innerHTML += `<br><span style="color:#ffaa00;">⚠️ El código SIGUE OFUSCADO. Click en "TODAVÍA" para continuar.</span>`;
+                    } else {
+                        document.getElementById('btnTodavia').style.display = 'none';
+                        document.getElementById('stats').innerHTML += `<br><span style="color:#00ff88;">✅ CÓDIGO COMPLETAMENTE LEGIBLE. Ya no hay más capas.</span>`;
+                    }
+                    
+                    document.getElementById('loadingOverlay').style.display='none';
+                    mostrarMensaje(`✅ Capa ${capaActual} desofuscada. ${total} caracteres convertidos`);
+                    
+                } catch(e) {
+                    mostrarMensaje('❌ Error: '+e.message);
+                    document.getElementById('loadingOverlay').style.display='none';
+                }
+            }, 500);
+        }
+        
+        function todavia() {
+            if(!codigoActual) {
+                mostrarMensaje('❌ No hay código para seguir desofuscando');
+                return;
+            }
+            capaActual++;
+            document.getElementById('inputCode').value = codigoActual;
+            document.getElementById('outputCode').value = '';
+            document.getElementById('stats').innerHTML = `🔄 Pasando a CAPA ${capaActual}...`;
+            mostrarMensaje(`🔄 Pasando a capa ${capaActual}`);
+            document.getElementById('btnTodavia').style.display = 'none';
+            
+            // Auto-desofuscar la siguiente capa
+            setTimeout(() => {
+                desofuscarCapa();
+            }, 500);
+        }
+        
+        function copiarResultado(){
+            let o=document.getElementById('outputCode');
+            if(!o.value){ mostrarMensaje('❌ No hay resultado'); return; }
+            o.select();
+            document.execCommand('copy');
+            mostrarMensaje('📋 Copiado');
+        }
+        
+        function descargarResultado(){
+            let o=document.getElementById('outputCode');
+            if(!o.value){ mostrarMensaje('❌ No hay código'); return; }
+            let b=new Blob([o.value],{type:'text/plain'});
+            let a=document.createElement('a');
+            a.href=URL.createObjectURL(b);
+            a.download=`capa_${capaActual}_desofuscada.lua`;
+            a.click();
+            URL.revokeObjectURL(a.href);
+            mostrarMensaje('💾 Descargado');
+        }
+        
+        function limpiarTodo(){
+            document.getElementById('inputCode').value='';
+            document.getElementById('outputCode').value='';
+            document.getElementById('stats').innerHTML='';
+            capaActual=1;
+            codigoActual='';
+            document.getElementById('btnTodavia').style.display='none';
+            mostrarMensaje('🗑️ Todo limpiado');
+        }
+        
+        function cargarEjemplo(){
+            document.getElementById('inputCode').value = `--[[ v1.0.0 https://wearedevs.net/obfuscator ]]
+return(function(...)local D={"\\102\\111\\114","\\x48\\x6f\\x6c\\x61"} 
+local function W(W)return D[W-1]end 
+return function() print(W(1), W(2)) end end)()`;
+            capaActual=1;
+            document.getElementById('btnTodavia').style.display='none';
+            mostrarMensaje('📝 Ejemplo WeAreDevs cargado. Click en DESOFUSCAR');
+        }
+    </script>
+</body>
+  </html>
